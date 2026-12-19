@@ -36,5 +36,7 @@ build/
 Thumbs.db
 desktop.ini
 
-#Outputs
+#Fichiers
 outputs/
+cours/
+temp/
