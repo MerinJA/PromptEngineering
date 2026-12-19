@@ -53,17 +53,17 @@ class Scenario:
 
 SCENARIOS = [
     Scenario(
-        "Croisement latéral",
+        "Lateral Crossing",
         np.array([0.0, 0.0]), np.array([10.0, 0.0]),
         [MovingObstacle(np.array([5.2, -2.1]), np.array([0.0, 0.95]), 0.32, 2.1, 0.2)], 101,
     ),
     Scenario(
-        "Trajectoire oscillante",
+        "Oscillating Trajectory",
         np.array([0.0, 0.0]), np.array([10.0, 0.0]),
         [MovingObstacle(np.array([5.4, 0.15]), np.array([0.0, 0.0]), 1.10, 1.55, 0.7)], 102,
     ),
     Scenario(
-        "Double passage",
+        "Double Crossing",
         np.array([0.0, 0.0]), np.array([10.0, 0.0]),
         [
             MovingObstacle(np.array([4.4, -2.3]), np.array([0.0, 0.92]), 0.22, 1.8, 0.0),
@@ -236,8 +236,8 @@ def plot_trajectories(results: list[dict], output: Path) -> None:
         for result in [r for r in results if r["scenario"] == scenario.name]:
             color, line = styles[result["method"]]
             axis.plot(result["path"][:, 0], result["path"][:, 1], line, color=color, linewidth=2.2, label=result["method"])
-        axis.scatter(*scenario.start, c="#009e73", s=48, zorder=5, label="Départ")
-        axis.scatter(*scenario.goal, c="#cc79a7", marker="*", s=115, zorder=5, label="But")
+        axis.scatter(*scenario.start, c="#009e73", s=48, zorder=5, label="Start")
+        axis.scatter(*scenario.goal, c="#cc79a7", marker="*", s=115, zorder=5, label="Goal")
         axis.set_title(scenario.name)
         axis.set_xlabel("x (m)")
         axis.set_xlim(-0.5, 10.7)
@@ -246,7 +246,7 @@ def plot_trajectories(results: list[dict], output: Path) -> None:
     axes[0].set_ylabel("y (m)")
     handles, labels = axes[0].get_legend_handles_labels()
     fig.legend(handles, labels, loc="lower center", ncol=4, frameon=False)
-    fig.suptitle("Anticiper les obstacles mobiles : réactif vs DOA-PVO", y=1.02, fontsize=14)
+    fig.suptitle("Anticipating Moving Obstacles: Reactive vs. DOA-PVO", y=1.02, fontsize=14)
     fig.tight_layout(rect=(0, 0.08, 1, 0.96))
     fig.savefig(output, dpi=180, bbox_inches="tight")
     plt.close(fig)
@@ -254,7 +254,7 @@ def plot_trajectories(results: list[dict], output: Path) -> None:
 
 def plot_metrics(results: list[dict], output: Path) -> None:
     labels = [r["scenario"] for r in results if r["method"] == "Reactive"]
-    metrics = [("Distance minimale (m)", "min_clearance_m"), ("Durée (s)", "time_s"), ("Distance parcourue (m)", "distance_m")]
+    metrics = [("Minimum Clearance (m)", "min_clearance_m"), ("Travel Time (s)", "time_s"), ("Travel Distance (m)", "distance_m")]
     fig, axes = plt.subplots(1, 3, figsize=(13, 4.2))
     x = np.arange(len(labels))
     for axis, (title, key) in zip(axes, metrics):
@@ -266,7 +266,7 @@ def plot_metrics(results: list[dict], output: Path) -> None:
         axis.set_xticks(x, ["S1", "S2", "S3"])
         axis.grid(axis="y", alpha=0.22)
     axes[0].legend(frameon=False)
-    fig.suptitle("Mesures calculées sur les trois scénarios", y=1.02, fontsize=14)
+    fig.suptitle("Measured Metrics Across the Three Scenarios", y=1.02, fontsize=14)
     fig.tight_layout()
     fig.savefig(output, dpi=180, bbox_inches="tight")
     plt.close(fig)

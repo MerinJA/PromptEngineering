@@ -5,15 +5,29 @@ Ce projet reproduit en 2D l'idée centrale de **DOA-PVO** : anticiper la positio
 ## Contenu
 
 - `run_experiments.py` : simulateur, comparaison d'une baseline réactive / DOA-PVO et export des résultats.
-- `requirements.txt` : dépendances Python.
-- `outputs/` : créé automatiquement avec les trajectoires, graphiques et tableau de métriques.
+- `requirements.txt` : dépendances Python (`numpy`, `matplotlib`).
+- `outputs/` : créé automatiquement avec les trajectoires, graphiques, animations, tableau de métriques et présentations.
+- `paper/` : article scientifique au format conférence IEEEtran en anglais (`main.tex`, `refs.bib`, `main.pdf`) et script de vérification de cohérence (`check.py`).
+- `presentation/` : support de présentation utilisé en classe (`presentation.pptx`) et son export PDF (`presentation.pdf`).
 
 ## Installation et exécution
 
 ```powershell
 cd drone_doa_pvo
 python -m pip install -r requirements.txt
+
+# Lancement de la simulation principale :
 python run_experiments.py
+
+# Vérification de cohérence de l'article (citations, figures, chiffres CSV) :
+python paper/check.py
+
+# Compilation de l'article LaTeX en PDF :
+cd paper
+pdflatex main.tex
+bibtex main
+pdflatex main.tex
+pdflatex main.tex
 ```
 
 ## Méthode étudiée
@@ -23,8 +37,10 @@ python run_experiments.py
 
 La commande choisit ensuite la vitesse sûre qui progresse le mieux vers le but, tout en limitant les changements de vitesse. Les obstacles ont une trajectoire non linéaire (oscillation latérale) ; c'est donc un cas où l'anticipation doit être visible.
 
-## Figures pour la présentation
+## Figures et animations pour la présentation
 
+- `animation_doa_pvo_explication.gif` : vidéo animée comparative (14 FPS) montrant pas à pas l'anticipation prédictive et la télémétrie en direct.
+- `animation_interactive.html` : lecteur vidéo HTML5 interactif (contrôles lecture, pause, curseur, ralenti) ouvrable dans n'importe quel navigateur.
 - `trajectories.png` : une trajectoire par méthode dans chaque scénario.
 - `metrics.png` : taux de réussite, distance minimale et durée du trajet.
 - `metrics.csv` : valeurs numériques utilisées pour les figures.
