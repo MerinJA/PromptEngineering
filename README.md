@@ -5,10 +5,13 @@ Ce projet reproduit en 2D l'idée centrale de **DOA-PVO** : anticiper la positio
 ## Contenu
 
 - `run_experiments.py` : simulateur, comparaison d'une baseline réactive / DOA-PVO et export des résultats.
+- `generate_video.py` : génération des animations comparatives (GIF et lecteur HTML5 interactif) dans `outputs/`.
 - `requirements.txt` : dépendances Python (`numpy`, `matplotlib`).
-- `outputs/` : créé automatiquement avec les trajectoires, graphiques, animations, tableau de métriques et présentations.
+- `outputs/` : créé automatiquement avec les trajectoires, graphiques, animations, tableau de métriques et journaux.
 - `paper/` : article scientifique au format conférence IEEEtran en anglais (`main.tex`, `refs.bib`, `main.pdf`) et script de vérification de cohérence (`check.py`).
-- `presentation/` : support de présentation utilisé en classe (`presentation.pptx`) et son export PDF (`presentation.pdf`).
+- `presentation/` : support de présentation (`presentation.pptx`, `presentation.pdf`), script oral (`Presentation_Script_8min.md`) et animations associées.
+- `PRESENTATION.md` : plan détaillé de la présentation en 5 diapositives.
+- `consignes.md`, `rapport_audit_code.md`, `cours/` : consignes du projet, rapport d'audit et supports de cours.
 
 ## Installation et exécution
 
@@ -18,6 +21,9 @@ python -m pip install -r requirements.txt
 
 # Lancement de la simulation principale :
 python run_experiments.py
+
+# Génération des animations (GIF et HTML5 interactif) :
+python generate_video.py
 
 # Vérification de cohérence de l'article (citations, figures, chiffres CSV) :
 python paper/check.py

@@ -1,0 +1,207 @@
+\documentclass[conference]{IEEEtran}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{cite}
+
+\title{Pedagogical 2D Reproduction and Empirical Evaluation of the DOA-PVO Algorithm for Dynamic Obstacle Avoidance}
+
+\author{
+  \IEEEauthorblockN{Merin Sallami (2026850042)}
+  \IEEEauthorblockA{
+    Prompt Engineering for Research and Mobility Data Analysis\\
+    Reproduction of Liang et al. (2026) -- Code: \texttt{drone\_doa\_pvo/run\_experiments.py}
+  }
+}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Autonomous unmanned aerial vehicles (UAVs) operating in dynamic environments must avoid moving obstacles whose trajectories are nonlinear and partially unpredictable, whereas purely reactive policies based on instantaneous positions often respond too late. To isolate and evaluate the real benefit of short-horizon geometric anticipation without a full aerodynamic simulator, we present a pedagogical 2D simulation reproduction of the Dynamic Obstacle Avoidance based on Predictive Velocity Obstacles (DOA-PVO) algorithm proposed by Liang et al. (2026), using finite-difference velocity estimation under synthetic measurement noise and a fair comparison against a quasi-static reactive baseline. Across a reproducible 60-encounter random campaign (seed \texttt{1748992333}), DOA-PVO raises the goal-reaching success rate from 76.67\% to 93.33\%, eliminates collisions from 21.67\% down to 0.00\%, and increases mean minimum clearance from 0.183\,m to 1.490\,m, at the cost of a longer mean route length from 10.221\,m to 16.220\,m. These results confirm that short-horizon prediction substantially improves local safety while exposing the limits of noisy linear extrapolation on pure sinusoidal oscillations without state filtering.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Dynamic obstacle avoidance, autonomous UAV, Predictive Velocity Obstacles, DOA-PVO, 2D simulation, reproducibility.
+\end{IEEEkeywords}
+
+\section{Introduction}
+
+An autonomous UAV flying at low altitude must select a safe velocity command at every control step while facing moving obstacles whose motion deviates from uniform rectilinear paths. When a local planner relies solely on the obstacle position observed at the current instant, the vehicle detects danger only at close range and has limited maneuvering margin under acceleration bounds. Measuring whether short-horizon extrapolation of future obstacle positions improves collision safety—and at what cost in path length and travel time—is therefore central to local UAV navigation.
+
+To address this problem, Liang et al.~\cite{liang2026doapvo} introduced the Dynamic Obstacle Avoidance based on Predictive Velocity Obstacles (DOA-PVO) algorithm, which extends classical Velocity Obstacles (VO)~\cite{fiorini1998vo} by combining current and predicted collision regions. Rather than claiming a novel algorithm, our work provides a controlled, transparent 2D pedagogical reproduction of this core predictive mechanism. Following established computational reproducibility practices~\cite{sandve2013rules}, every reported metric is traced directly to timestamped execution logs and recorded random seeds.
+
+The contributions of this study are threefold:
+\begin{enumerate}
+  \item An open, reproducible 2D implementation comparing a quasi-static reactive baseline (\texttt{Reactive}) fairly against our simplified \texttt{DOA-PVO} controller, without oracle access to analytical obstacle derivatives and with Gaussian measurement noise.
+  \item A quantitative evaluation across three targeted deterministic scenarios (lateral crossing, pure oscillation, double crossing) and a 60-run random campaign, complemented by an aggregation over 12 independent campaigns (720 runs per method).
+  \item A critical analysis of the safety-versus-efficiency trade-off and the limitations of finite-difference linear extrapolation under purely oscillatory obstacle dynamics.
+\end{enumerate}
+
+\section{Related Work}
+
+Local obstacle avoidance methods for UAVs can be grouped into three families according to how they model future obstacle motion.
+
+\subsection{Reactive and Classical Geometric Methods}
+Purely reactive methods rely on the instantaneous geometry of the perceived environment. Liang et al.~\cite{liang2023vfh} combine a LiDAR sensor with the Vector Field Histogram (VFH) algorithm to steer a drone toward free angular sectors around predominantly static obstacles. To account for moving obstacles, Fiorini and Shiller~\cite{fiorini1998vo} formalized Velocity Obstacles (VO), defining in velocity space the set of robot velocities that lead to a future collision assuming constant obstacle velocity. However, both approaches struggle when obstacles follow rapid nonlinear trajectories or when the absence of a multi-step predictive horizon delays evasive maneuvers.
+
+\subsection{Probabilistic and Learning-Based Approaches}
+A second family anticipates complex motion through probabilistic inference or deep reinforcement learning. Xu et al.~\cite{xu2025intent} couple a Markov Decision Process (MDP) intent-prediction module with Model Predictive Control (MPC) to generate smooth, collision-free trajectories among moving agents. Similarly, Liu and Wang~\cite{liu2026drl} train a CNN-LSTM policy via Recurrent Proximal Policy Optimization (PPO) on temporal LiDAR frames with a velocity-projection safety shield, achieving roughly 91.9\% success in simulation. Although effective, these frameworks require either complex dynamic models or expensive training, making it difficult to isolate the geometric contribution of prediction alone.
+
+\subsection{Predictive Velocity Obstacles and Positioning}
+To combine geometric simplicity with anticipation of nonlinear motion, Liang et al.~\cite{liang2026doapvo} proposed DOA-PVO, which merges current and predicted velocity-obstacle regions and adapts the time step via a fuzzy controller. As summarized in Table~\ref{tab:related_work}, our study differs from the original paper by intentionally simplifying the setup to a 2D plane (fixed time step, no fuzzy controller) so as to isolate and validate the empirical impact of short-horizon position prediction against a position-only reactive baseline.
+
+\begin{table*}[t]
+\centering
+\caption{Positioning of our reproduction relative to representative prior work. \emph{Pred.} indicates explicit future-position prediction.}
+\label{tab:related_work}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Reference & Core Method & Pred. & Evaluation Setup \\
+\midrule
+Liang et al.~\cite{liang2023vfh} & LiDAR + VFH & No & 3D simulation (static) \\
+Fiorini and Shiller~\cite{fiorini1998vo} & Velocity Obstacles (VO) & Linear & 2D plane (constant vel.) \\
+Xu et al.~\cite{xu2025intent} & MDP intent + MPC & Probab. & Simulation + UAV flights \\
+Liu and Wang~\cite{liu2026drl} & CNN-LSTM + PPO + shield & Implicit & Gym-PyBullet-Drones \\
+Liang et al.~\cite{liang2026doapvo} & DOA-PVO + fuzzy controller & Yes (NL) & 3D simulation / Monte Carlo \\
+\textbf{This work} & \textbf{Simplified DOA-PVO (2D)} & \textbf{Yes (2.0\,s)} & \textbf{2D plane + noise $\sigma=0.03$\,m} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\section{Method}
+
+The control pipeline runs at each fixed time step $\Delta t = 0.10\text{\,s}$ in four stages: (1) noisy measurement of each obstacle's position, (2) finite-difference velocity estimation, (3) linear extrapolation of future obstacle positions over a $2.0\text{\,s}$ horizon, and (4) selection of the admissible drone velocity that minimizes goal-tracking cost outside predicted safety zones. We adopt from Liang et al.~\cite{liang2026doapvo} and Fiorini and Shiller~\cite{fiorini1998vo} the principle of filtering candidate velocities against anticipated future positions, whereas the 2D discretization, finite-difference estimator, and omission of the fuzzy controller constitute our pedagogical simplification.
+
+\subsection{Kinematic Model and Noisy Perception}
+The drone and each obstacle are modeled in $\mathbb{R}^2$ as disks of radii $r_d = 0.22\text{\,m}$ and $r_o = 0.28\text{\,m}$, respectively, with an additional safety margin $m_s = 0.12\text{\,m}$. The ground-truth obstacle trajectory combines a constant drift $v_0 \in \mathbb{R}^2$ and a nonlinear vertical sinusoidal oscillation:
+\begin{equation}
+  p_{\mathrm{obs}}(t) = p_0 + v_0 t + \begin{bmatrix} 0 \\ A \sin(\omega t + \phi) \end{bmatrix},
+\end{equation}
+where $A$, $\omega$, and $\phi$ denote the oscillation amplitude, angular frequency, and phase.
+
+To prevent unfair oracle knowledge of the motion law, the drone never accesses the analytical derivative of $p_{\mathrm{obs}}(t)$. At time $t$, the simulated sensor returns a reproducible noisy measurement:
+\begin{equation}
+  \tilde{p}_{\mathrm{obs}}(t) = p_{\mathrm{obs}}(t) + \varepsilon_t, \qquad \varepsilon_t \sim \mathcal{N}(0, \sigma^2 I_2),
+\end{equation}
+with $\sigma = 0.03\text{\,m}$. For \texttt{DOA-PVO}, instantaneous obstacle velocity is estimated via finite difference from two consecutive measurements:
+\begin{equation}
+  \hat{v}_{\mathrm{obs}}(t) = \frac{\tilde{p}_{\mathrm{obs}}(t) - \tilde{p}_{\mathrm{obs}}(\max(0, t - \Delta t))}{\Delta t}.
+\end{equation}
+
+\subsection{Predictive Safety Criterion vs. Reactive Baseline}
+A candidate velocity $v \in \mathbb{R}^2$ satisfies the drone's kinematic constraints if $\|v\|_2 \le v_{\max} = 1.45\text{\,m/s}$ and $\|v - v_{\mathrm{prev}}\|_2 / \Delta t \le a_{\max} = 3.0\text{\,m/s}^2$. Candidate velocities are sampled over 15 linearly spaced speeds in $[0.05, v_{\max}]$ and 25 angles centered on the goal direction, plus the zero velocity (376 candidates in total).
+
+For each horizon $\tau \in \mathcal{T}$, the predicted clearance between the drone and each obstacle is:
+\begin{equation}
+  c(v, \tau) = \bigl\|(p_d + v\tau) - \hat{p}_{\mathrm{obs}}(t + \tau)\bigr\|_2 - (r_d + r_o).
+\end{equation}
+The two compared methods differ solely in the definition of $\mathcal{T}$ and $\hat{p}_{\mathrm{obs}}(t+\tau)$:
+\begin{itemize}
+  \item \textbf{\texttt{Reactive} (quasi-static baseline)}: evaluates only the current measured position, $\hat{p}_{\mathrm{obs}}(t + \tau) = \tilde{p}_{\mathrm{obs}}(t)$, at a single lookahead $\mathcal{T} = \{0.45\text{\,s}\}$. It is therefore not the full VO algorithm of~\cite{fiorini1998vo}, but a position-only reactive policy.
+  \item \textbf{\texttt{DOA-PVO}}: linearly extrapolates the estimated velocity, $\hat{p}_{\mathrm{obs}}(t + \tau) = \tilde{p}_{\mathrm{obs}}(t) + \hat{v}_{\mathrm{obs}}(t)\,\tau$, across ten horizons $\mathcal{T} = \{0.20, 0.40, \dots, 2.00\}\text{\,s}$.
+\end{itemize}
+A velocity $v$ is deemed safe if $\min_{\tau \in \mathcal{T}} c(v, \tau) \ge m_s$. Among safe candidates, the controller selects the velocity minimizing:
+\begin{multline}
+  J(v) = \|g - (p_d + v\Delta t)\|_2 + 0.02\,\|v - v_{\mathrm{prev}}\|_2 \\
+  - 0.12\,\min\bigl(c_{\min}(v), 2.0\bigr),
+\end{multline}
+where $g$ is the goal (reached when $\|g - p_d\|_2 \le 0.30\text{\,m}$) and $c_{\min}(v)$ is the minimum clearance over $\mathcal{T}$. A collision occurs whenever the true clearance drops below $0\text{\,m}$, and an episode times out after $T_{\max} = 18.0\text{\,s}$.
+
+\section{Experiments and Results}
+
+All simulations are executed using \texttt{run\_experiments.py} and recorded in CSV files and timestamped execution logs.
+
+\subsection{Targeted Deterministic Scenarios}
+We first evaluate three synthetic scenarios from $p_d(0) = (0, 0)$ to $g = (10, 0)$: \emph{Lateral Crossing} (S1, one crossing obstacle with moderate oscillation), \emph{Oscillating Trajectory} (S2, one stationary obstacle oscillating at $A = 1.10\text{\,m}$, $\omega = 1.55\text{\,rad/s}$), and \emph{Double Crossing} (S3, two obstacles crossing from opposite sides).
+
+\begin{table}[t]
+\centering
+\caption{Measured performance on the three deterministic scenarios (\texttt{outputs/metrics.csv}). All runs succeed without collision.}
+\label{tab:deterministic}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}llrrr@{}}
+\toprule
+Scenario & Method & Time (s) & Distance (m) & Min. Clear. (m) \\
+\midrule
+S1 (Lateral Crossing) & Reactive & 7.20 & 9.87 & 1.263 \\ % src: metrics.csv, row 2
+S1 (Lateral Crossing) & DOA-PVO  & 8.10 & 10.44 & 2.032 \\ % src: metrics.csv, row 3
+\midrule
+S2 (Oscillating Traj.) & Reactive & 7.90 & 10.31 & 0.567 \\ % src: metrics.csv, row 4
+S2 (Oscillating Traj.) & DOA-PVO  & 8.00 & 10.08 & 0.552 \\ % src: metrics.csv, row 5
+\midrule
+S3 (Double Crossing) & Reactive & 7.90 & 10.32 & 0.590 \\ % src: metrics.csv, row 6
+S3 (Double Crossing) & DOA-PVO  & 9.60 & 12.20 & 1.630 \\ % src: metrics.csv, row 7
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{../outputs/trajectories.png}
+  \caption{Trajectory comparison between \texttt{Reactive} (dashed orange) and \texttt{DOA-PVO} (solid blue) on deterministic scenarios S1, S2, and S3. Gray curves indicate obstacle paths.}
+  \label{fig:trajectories}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{../outputs/metrics.png}
+  \caption{Comparison of minimum safety clearance, path length, and travel time across scenarios S1, S2, and S3.}
+  \label{fig:metrics}
+\end{figure}
+
+As shown in Table~\ref{tab:deterministic} and illustrated in Figs.~\ref{fig:trajectories} and~\ref{fig:metrics}, both methods reach the goal in all three deterministic scenarios, but with markedly different safety margins. When obstacles exhibit directional drift (S1 and S3), \texttt{DOA-PVO} anticipates the crossing and widens minimum clearance by $+0.769\text{\,m}$ in S1 (from 1.263\,m to 2.032\,m) and by $+1.040\text{\,m}$ in S3 (from 0.590\,m to 1.630\,m), at the expense of longer paths (+0.57\,m in S1, +1.88\,m in S3) and longer flight times (+0.90\,s in S1, +1.70\,s in S3). Conversely, on the rapid stationary oscillation S2, \texttt{DOA-PVO} achieves nearly the same clearance as the baseline (0.552\,m vs.\ 0.567\,m): linear extrapolation over $2.0\text{\,s}$ from a noisy finite difference cannot capture sinusoidal phase reversals without state filtering.
+
+\subsection{60-Encounter Random Campaign and Repeatability}
+To avoid selection bias from hand-crafted cases, we evaluate both policies on 60 reproducible random encounters (seed \texttt{1748992333}, 1 or 2 obstacles crossing the drone's direct corridor). Fig.~\ref{fig:random_traj} displays the first six readable encounters where both methods succeed (without sorting by gain), and Fig.~\ref{fig:random_summary} summarizes the full statistical distributions.
+
+\begin{table*}[t]
+\centering
+\caption{Statistical summary on the reproducible random campaign ($N=60$, seed \texttt{1748992333}, \texttt{outputs/random\_metrics.csv}) and aggregate across 12 independent campaigns ($12 \times 60 = 720$ runs, \texttt{outputs/experiment\_history.log}).}
+\label{tab:random_campaign}
+\begin{tabular}{@{}llrrrr@{}}
+\toprule
+Dataset & Method & Success (\%) & Collision (\%) & Min. Clear. (m) & Distance (m) \\
+\midrule
+Seed \texttt{1748992333} ($N=60$) & Reactive & 76.67 & 21.67 & $0.183 \pm 0.202$ & $10.221 \pm 3.781$ \\ % src: random_metrics.csv
+Seed \texttt{1748992333} ($N=60$) & DOA-PVO  & 93.33 & 0.00  & $1.490 \pm 0.598$ & $16.220 \pm 4.315$ \\ % src: random_metrics.csv
+\midrule
+12 campaigns ($N=720$) & Reactive & $79.86 \pm 5.34$ & -- & $0.170 \pm 0.017$ & $10.279 \pm 0.464$ \\ % src: experiment_history.log
+12 campaigns ($N=720$) & DOA-PVO  & $91.94 \pm 3.00$ & -- & $1.502 \pm 0.054$ & $16.174 \pm 0.555$ \\ % src: experiment_history.log
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{../outputs/classroom_random_trajectories.png}
+  \caption{First six readable random obstacle encounters where both methods succeed (seed \texttt{1748992333}).}
+  \label{fig:random_traj}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{../outputs/classroom_random_summary.png}
+  \caption{Statistical comparison across 60 random encounters: success rate, minimum clearance distribution, and route length.}
+  \label{fig:random_summary}
+\end{figure}
+
+Table~\ref{tab:random_campaign} shows that on seed \texttt{1748992333}, \texttt{Reactive} suffers 13 collisions out of 60 runs (21.67\%) and 1 timeout (1.67\%), yielding a 76.67\% success rate and a mean minimum clearance of $0.183 \pm 0.202\text{\,m}$ (median 0.149\,m, minimum $-0.056\text{\,m}$). In contrast, \texttt{DOA-PVO} eliminates collisions completely (0/60, 0.00\%) and achieves 93.33\% success (56/60), with the remaining 4 failures (6.67\%) caused solely by reaching the $T_{\max} = 18.0\text{\,s}$ time limit. Mean minimum clearance increases more than eightfold to $1.490 \pm 0.598\text{\,m}$ (median 1.511\,m, minimum 0.326\,m). This safety gain comes with a clear efficiency trade-off: mean route length rises from 10.221\,m to 16.220\,m (+58.7\%) and mean travel time from 7.852\,s to 12.705\,s. Aggregating 12 independent 60-run campaigns confirms the stability of these trends ($91.94 \pm 3.00\%$ success and $1.502 \pm 0.054\text{\,m}$ clearance for \texttt{DOA-PVO} vs.\ $79.86 \pm 5.34\%$ and $0.170 \pm 0.017\text{\,m}$ for \texttt{Reactive}).
+
+\section{Limitations and Conclusion}
+
+This pedagogical reproduction confirms that adding a simple predictive component (2.0\,s linear extrapolation of finite-difference velocity) eliminates collisions in the tested 2D crossing scenarios and substantially widens safety margins. Four limitations bound these findings: (1) motion is modeled as planar disk kinematics rather than full quadrotor dynamics; (2) the time step is fixed ($\Delta t = 0.10\text{\,s}$), omitting the adaptive fuzzy controller of~\cite{liang2026doapvo}; (3) perception uses synthetic Gaussian noise without occlusion or real LiDAR/camera processing; and (4) finite-difference linear extrapolation remains sensitive to rapid heading reversals (case S2). Future work will integrate a Kalman filter to smooth velocity estimates under noise, benchmark against the full VO formulation of~\cite{fiorini1998vo}, and validate the controller in a 3D physics simulator (PX4/Gazebo).
+
+\section*{AI Usage Disclosure}
+In accordance with course academic-integrity guidelines, large language model (LLM) assistants were used for code compliance auditing, manuscript structuring, and verifying consistency between tables and raw CSV logs. All scientific claims, simulation runs (\texttt{run\_experiments.py}), raw data, and bibliographic references were manually verified and remain the sole responsibility of the author.
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}
