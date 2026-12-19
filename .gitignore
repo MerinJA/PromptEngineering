@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.pytest_cache/
+*.egg-info/
+dist/
+build/
+
+# LaTeX (compilation de paper/main.tex)
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.synctex.gz
+*.toc
+*.lof
+*.lot
+*.nav
+*.snm
+*.vrb
+
+# Éditeurs, OS et fichiers temporaires
+.vscode/
+.idea/
+*.swp
+*.swo
+~$*
+.DS_Store
+Thumbs.db
+desktop.ini
+
+#Outputs
+outputs/
